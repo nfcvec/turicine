@@ -17,6 +17,10 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: turicine }
     spec:
+      volumes:
+      - name: shared-pg-ca
+        configMap:
+          name: shared-pg-ca
       enableServiceLinks: false
       # La connection string usa Host=postgres02, que el DNS del cluster no resuelve.
       hostAliases:
