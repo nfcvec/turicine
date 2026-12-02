@@ -44,6 +44,8 @@ spec:
             tcpSocket: { port: http }
             initialDelaySeconds: 5
             periodSeconds: 5
+          volumeMounts:
+            - { name: shared-pg-ca, mountPath: /etc/shared-pg, readOnly: true }
 ---
 apiVersion: v1
 kind: Service
