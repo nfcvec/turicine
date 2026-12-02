@@ -22,13 +22,6 @@ spec:
           readinessProbe:
             httpGet: { path: /, port: http }
             periodSeconds: 5
-          livenessProbe:
-            httpGet: { path: /, port: http }
-            initialDelaySeconds: 10
-            periodSeconds: 20
-          resources:
-            requests: { cpu: 5m, memory: 16Mi }
-            limits:   { memory: 64Mi }
 ---
 apiVersion: v1
 kind: Service
