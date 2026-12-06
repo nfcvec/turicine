@@ -5,7 +5,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: catalogo
-  labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: turicine }
+  labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: "${APP}" }
 spec:
   replicas: 1
   strategy:
@@ -15,31 +15,27 @@ spec:
     matchLabels: { app.kubernetes.io/name: catalogo }
   template:
     metadata:
-      labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: turicine }
+      labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: "${APP}" }
     spec:
       volumes:
       - name: shared-pg-ca
         configMap:
           name: shared-pg-ca
       enableServiceLinks: false
-      # La connection string usa Host=postgres02, que el DNS del cluster no resuelve.
-      hostAliases:
-        - ip: 192.168.100.93
-          hostnames: [postgres02]
       imagePullSecrets: [{ name: ghcr-pull }]
       containers:
         - name: catalogo
-          image: ghcr.io/nfcvec/turicine/catalogo:latest-__IMAGE_TAG__
-          imagePullPolicy: Always
+          image: ${IMAGE_PREFIX}/catalogo:${IMAGE_TAG}
+          imagePullPolicy: IfNotPresent
           ports: [{ name: http, containerPort: 8080 }]
           env:
-            - { name: ASPNETCORE_ENVIRONMENT, valueFrom: { configMapKeyRef: { name: turicine-config, key: ASPNETCORE_ENVIRONMENT } } }
-            - { name: ConnectionStrings__DefaultConnection, valueFrom: { secretKeyRef: { name: turicine-secrets, key: CONNECTIONSTRINGS__DEFAULTCONNECTION } } }
-            - { name: CloudflareImages__AccountId, valueFrom: { configMapKeyRef: { name: turicine-config, key: CLOUDFLAREIMAGES__ACCOUNTID } } }
-            - { name: CloudflareImages__DeliveryBaseUrl, valueFrom: { configMapKeyRef: { name: turicine-config, key: CLOUDFLAREIMAGES__DELIVERYBASEURL } } }
-            - { name: CloudflareImages__ApiToken, valueFrom: { secretKeyRef: { name: turicine-secrets, key: CLOUDFLAREIMAGES__APITOKEN } } }
-            - { name: Keycloak__Authority, valueFrom: { configMapKeyRef: { name: turicine-config, key: KEYCLOAK__AUTHORITY } } }
-            - { name: Keycloak__Audience, valueFrom: { configMapKeyRef: { name: turicine-config, key: KEYCLOAK__AUDIENCE } } }
+            - { name: ASPNETCORE_ENVIRONMENT, valueFrom: { configMapKeyRef: { name: ${APP}-config, key: ASPNETCORE_ENVIRONMENT } } }
+            - { name: ConnectionStrings__DefaultConnection, valueFrom: { secretKeyRef: { name: ${APP}-secrets, key: CONNECTIONSTRINGS__DEFAULTCONNECTION } } }
+            - { name: CloudflareImages__AccountId, valueFrom: { configMapKeyRef: { name: ${APP}-config, key: CLOUDFLAREIMAGES__ACCOUNTID } } }
+            - { name: CloudflareImages__DeliveryBaseUrl, valueFrom: { configMapKeyRef: { name: ${APP}-config, key: CLOUDFLAREIMAGES__DELIVERYBASEURL } } }
+            - { name: CloudflareImages__ApiToken, valueFrom: { secretKeyRef: { name: ${APP}-secrets, key: CLOUDFLAREIMAGES__APITOKEN } } }
+            - { name: Keycloak__Authority, valueFrom: { configMapKeyRef: { name: ${APP}-config, key: KEYCLOAK__AUTHORITY } } }
+            - { name: Keycloak__Audience, valueFrom: { configMapKeyRef: { name: ${APP}-config, key: KEYCLOAK__AUDIENCE } } }
           readinessProbe:
             tcpSocket: { port: http }
             initialDelaySeconds: 5
@@ -51,7 +47,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: catalogo
-  labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: turicine }
+  labels: { app.kubernetes.io/name: catalogo, app.kubernetes.io/part-of: "${APP}" }
 spec:
   selector: { app.kubernetes.io/name: catalogo }
   ports: [{ name: http, port: 8080, targetPort: http }]

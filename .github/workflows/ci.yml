@@ -1,0 +1,41 @@
+# CI: cada push a Dev construye y publica las imágenes del commit.
+# Tag = SHA del commit. No despliega nada (eso es cd.yml, manual).
+name: CI
+
+on:
+  push:
+    branches: ["Dev"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: self-hosted
+    env:
+      REGISTRY: ghcr.io
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Log in to GHCR
+      env:
+        GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        for attempt in 1 2 3 4 5; do
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin && exit 0
+          sleep 15
+        done
+        exit 1
+
+    - name: Build and push
+      run: |
+        set -euo pipefail
+        export REPOSITORY="${GITHUB_REPOSITORY,,}"
+        docker compose --parallel 1 build
+        for attempt in 1 2 3 4 5; do
+          docker compose --parallel 1 push && exit 0
+          sleep 20
+        done
+        exit 1

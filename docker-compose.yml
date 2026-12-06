@@ -1,25 +1,24 @@
 services:
   catalogo:
-    image: ${REGISTRY:-ghcr.io}/${REPOSITORY:-nfcvec/turicine}/catalogo:${BUILD_ID:-latest}-${BRANCH:-local}
+    image: ${REGISTRY:-ghcr.io}/${REPOSITORY:-nfcvec/turicine}/catalogo:${IMAGE_TAG:-local}
     build:
       context: ./turicine.catalogo
       dockerfile: Dockerfile
-    # No se publican puertos: el proxy principal (externo) enruta hacia el contenedor.
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ConnectionStrings__DefaultConnection: ${ConnectionStrings__DefaultConnection:-}
-      CloudflareImages__AccountId: ${CloudflareImages__AccountId:-}
-      CloudflareImages__ApiToken: ${CloudflareImages__ApiToken:-}
-      CloudflareImages__DeliveryBaseUrl: ${CloudflareImages__DeliveryBaseUrl:-}
-      Keycloak__Authority: ${Keycloak__Authority:-}
-      Keycloak__Audience: ${Keycloak__Audience:-}
+      ConnectionStrings__DefaultConnection: ${CONNECTIONSTRINGS__DEFAULTCONNECTION:-}
+      CloudflareImages__AccountId: ${CLOUDFLAREIMAGES__ACCOUNTID:-}
+      CloudflareImages__ApiToken: ${CLOUDFLAREIMAGES__APITOKEN:-}
+      CloudflareImages__DeliveryBaseUrl: ${CLOUDFLAREIMAGES__DELIVERYBASEURL:-}
+      Keycloak__Authority: ${KEYCLOAK__AUTHORITY:-}
+      Keycloak__Audience: ${KEYCLOAK__AUDIENCE:-}
     env_file:
       - path: .env
         required: false
     restart: unless-stopped
 
   panel:
-    image: ${REGISTRY:-ghcr.io}/${REPOSITORY:-nfcvec/turicine}/panel:${BUILD_ID:-latest}-${BRANCH:-local}
+    image: ${REGISTRY:-ghcr.io}/${REPOSITORY:-nfcvec/turicine}/panel:${IMAGE_TAG:-local}
     build:
       context: ./turicine.catalogo.panel
       dockerfile: Dockerfile
@@ -38,7 +37,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: ${REGISTRY:-ghcr.io}/${REPOSITORY:-nfcvec/turicine}/web:${BUILD_ID:-latest}-${BRANCH:-local}
+    image: ${REGISTRY:-ghcr.io}/${REPOSITORY:-nfcvec/turicine}/web:${IMAGE_TAG:-local}
     build:
       context: ./turicine.landing
       dockerfile: Dockerfile

@@ -1,0 +1,84 @@
+# CD: manual. Despliega una versión (commit ya construido por CI) en un ambiente.
+# El ambiente es un GitHub Environment; su KUBE_CONFIG ya apunta a su namespace.
+name: CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Ambiente
+        type: environment
+        required: true
+      version:
+        description: Commit a desplegar (SHA construido por CI)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    environment: ${{ inputs.environment }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.version }}
+
+    - uses: azure/setup-kubectl@v4
+      with:
+        version: v1.34.1
+
+    - name: Deploy
+      env:
+        KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
+        VARS_JSON: ${{ toJSON(vars) }}
+        SECRETS_JSON: ${{ toJSON(secrets) }}
+      run: |
+        set -euo pipefail
+        export KUBECONFIG="$RUNNER_TEMP/kubeconfig"
+        printf '%s' "$KUBE_CONFIG" | base64 -d > "$KUBECONFIG"
+        chmod 600 "$KUBECONFIG"
+        trap 'rm -f "$KUBECONFIG"' EXIT
+
+        export APP=$(echo "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')
+        export IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}"
+        export IMAGE_TAG=$(git rev-parse HEAD)
+        echo "Desplegando $IMAGE_PREFIX/*:$IMAGE_TAG en $(kubectl config view --minify -o jsonpath='{..namespace}')"
+
+        # Configuración: cada clave de .env.example sale de una Variable (ConfigMap)
+        # o de un Secret (Secret) del Environment. Si falta, no se despliega.
+        CONFIG=""; SECRET=""; SUBST='$APP $IMAGE_PREFIX $IMAGE_TAG'
+        for key in $(grep -oE '^[A-Za-z_][A-Za-z0-9_]*' .env.example); do
+          var=$(jq -r --arg k "$key" '.[$k] // empty' <<<"$VARS_JSON")
+          sec=$(jq -r --arg k "$key" '.[$k] // empty' <<<"$SECRETS_JSON")
+          if [ -n "$var" ]; then
+            CONFIG+="$key=$var"$'\n'; export "$key=$var"; SUBST+=" \$$key"
+          elif [ -n "$sec" ]; then
+            SECRET+="$key=$sec"$'\n'
+          else
+            echo "::error::el Environment no tiene $key"; exit 1
+          fi
+        done
+        kubectl create configmap "$APP-config" --from-env-file=<(printf '%s' "$CONFIG") --dry-run=client -o yaml | kubectl apply -f -
+        kubectl create secret generic "$APP-secrets" --from-env-file=<(printf '%s' "$SECRET") --dry-run=client -o yaml | kubectl apply -f -
+
+        # Jobs previos (migraciones)
+        if [ -d deploy/k8s/pre ]; then
+          for f in deploy/k8s/pre/*.yaml; do
+            envsubst "$SUBST" < "$f" | kubectl delete --ignore-not-found -f -
+            envsubst "$SUBST" < "$f" | kubectl apply -f -
+          done
+          kubectl wait --for=condition=complete job --all --timeout=600s \
+            || { kubectl logs -l batch.kubernetes.io/job-name --tail=60; exit 1; }
+        fi
+
+        # Workloads
+        for f in deploy/k8s/*.yaml; do
+          envsubst "$SUBST" < "$f" | kubectl apply -f -
+        done
+        kubectl rollout restart deployment
+        for d in $(kubectl get deployment -o name); do
+          kubectl rollout status "$d" --timeout=600s
+        done
