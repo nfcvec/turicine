@@ -22,7 +22,11 @@ jobs:
     - name: Log in to GHCR
       env:
         GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Credenciales por job: los runners de builder comparten usuario y
+      # ~/.docker/config.json; dos CI a la vez se pisarían el login de ghcr.io.
       run: |
+        export DOCKER_CONFIG="$RUNNER_TEMP/docker"
+        echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
         for attempt in 1 2 3 4 5; do
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin && exit 0
           sleep 15
